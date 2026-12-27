@@ -101,8 +101,8 @@ These parts use Android hardware or window features that the build machine canno
 adb install -r FLIPZY-ANDROID-0.1.0.apk
 ```
 
-The current APK is a release build signed with the standard Android debug key so it installs by sideloading right away.
-See "Signing" below to move to a TMBC release key.
+The release APK is signed with the TMBC Flipzy release key, which is kept in the repository Actions secrets.
+If those secrets are missing, the workflow falls back to the Android debug key.
 
 ## Build from source
 
@@ -122,9 +122,10 @@ The release APK is written to `app/build/outputs/apk/release/app-release.apk`.
 `.github/workflows/android.yml` runs on every push to `main`, on pull requests and manually:
 
 1. Runs `testDebugUnitTest` and `assembleRelease`.
-2. On pushes to `main`, copies the APK to `FLIPZY-ANDROID-<version>.apk` and publishes it as a **GitHub Release asset** on tag `v<version>`.
+2. Verifies the APK with `apksigner verify` and fails the job if the signature is bad or not made with the keystore from the secrets.
+3. On pushes to `main`, copies the APK to `FLIPZY-ANDROID-<version>.apk` and publishes it as a **GitHub Release asset** on tag `v<version>`.
    The workflow does not use Actions artifacts.
-3. Version comes from `versionName` in `app/build.gradle.kts`. Bump `versionCode` and `versionName` to publish a new release.
+4. Version comes from `versionName` in `app/build.gradle.kts`. Bump `versionCode` and `versionName` to publish a new release.
 
 ### Signing
 
@@ -137,7 +138,7 @@ If these repository secrets exist, the workflow signs the release APK with the r
 | `FLIPZY_KEY_ALIAS` | Key alias |
 | `FLIPZY_KEY_PASSWORD` | Key password |
 
-Without these secrets, the workflow signs with the Android debug key.
+Without these secrets, the workflow signs with the Android debug key. The keystore file is never committed to the repository.
 
 ## Project layout
 
@@ -165,7 +166,7 @@ app/src/main/java/com/themarkkbrandoncollective/flipzy/
 - Undo history is kept per frame and clears when you switch frames.
 - Changing frame shape or size redraws all frames and asks you to wait for a short "Resizing frames…" step.
 - GIF uses a 216-colour palette, so gradients in a GIF show light banding. MP4 keeps full colour.
-- Flipbooks are stored in app storage. Uninstalling the app removes them. There is no cloud sync by design.
+- Flipbooks are stored in app storage. Uninstalling the app removes them. There is no cloud storage sync by design.
 
 ---
 

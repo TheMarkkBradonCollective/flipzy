@@ -71,6 +71,42 @@ jobs:
           FLIPZY_KEY_PASSWORD: ${{ secrets.FLIPZY_KEY_PASSWORD }}
         run: gradle --no-daemon testDebugUnitTest assembleRelease
 
+      - name: Verify release APK signature with apksigner
+        env:
+          FLIPZY_KEYSTORE_PASSWORD: ${{ secrets.FLIPZY_KEYSTORE_PASSWORD }}
+          FLIPZY_KEY_ALIAS: ${{ secrets.FLIPZY_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          APK=app/build/outputs/apk/release/app-release.apk
+          if [ ! -f "$APK" ]; then
+            echo "::error::Release APK not found at $APK"
+            exit 1
+          fi
+          echo "apksigner verify"
+          "$BT/apksigner" verify --verbose --print-certs "$APK"
+          SIGNERS=$("$BT/apksigner" verify --print-certs "$APK" | grep -cE "^Signer #[0-9]+ certificate DN:" || true)
+          APK_SHA=$("$BT/apksigner" verify --print-certs "$APK" | awk -F': ' '/^Signer #1 certificate SHA-256 digest:/ {print $2; exit}' | tr -d ':' | tr 'A-F' 'a-f')
+          echo "Signers: $SIGNERS · signer certificate SHA-256: $APK_SHA"
+          if [ -n "${FLIPZY_KEYSTORE_FILE:-}" ]; then
+            KEY_SHA=$("$JAVA_HOME/bin/keytool" -list -v -keystore "$FLIPZY_KEYSTORE_FILE" -alias "${FLIPZY_KEY_ALIAS:-flipzy}" -storepass:env FLIPZY_KEYSTORE_PASSWORD 2>/dev/null | awk '/SHA256:/ {print $2; exit}' | tr -d ':' | tr 'A-F' 'a-f')
+            if [ -z "$KEY_SHA" ]; then
+              echo "::error::Could not read the certificate from the release keystore secret."
+              exit 1
+            fi
+            if [ "$SIGNERS" != "1" ] || [ "$APK_SHA" != "$KEY_SHA" ]; then
+              echo "::error::Release APK is not signed with the keystore from repository secrets (keystore cert SHA-256: $KEY_SHA)."
+              exit 1
+            fi
+            echo "OK: release APK is signed with the release keystore."
+          else
+            if [ "$SIGNERS" != "1" ] || [ -z "$APK_SHA" ]; then
+              echo "::error::Release APK has an invalid signature."
+              exit 1
+            fi
+            echo "OK: signature verifies. No release keystore secret is set, so the debug key was used."
+          fi
+
       - name: Publish APK as a GitHub Release asset
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
