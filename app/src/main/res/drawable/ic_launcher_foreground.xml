@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Back pages of the flipbook -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M44,26 L76,26 A7,7 0 0 1 83,33 L83,63 A7,7 0 0 1 76,70 L44,70 A7,7 0 0 1 37,63 L37,33 A7,7 0 0 1 44,26 Z"
+        android:strokeColor="#F3F1EC"
+        android:strokeWidth="3"
+        android:strokeAlpha="0.28" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M40,31 L72,31 A7,7 0 0 1 79,38 L79,68 A7,7 0 0 1 72,75 L40,75 A7,7 0 0 1 33,68 L33,38 A7,7 0 0 1 40,31 Z"
+        android:strokeColor="#F3F1EC"
+        android:strokeWidth="3"
+        android:strokeAlpha="0.55" />
+    <!-- Front page with play mark -->
+    <path
+        android:fillColor="#FF6A1A"
+        android:pathData="M36,37 L68,37 A8,8 0 0 1 76,45 L76,73 A8,8 0 0 1 68,81 L36,81 A8,8 0 0 1 28,73 L28,45 A8,8 0 0 1 36,37 Z" />
+    <path
+        android:fillColor="#1A0A00"
+        android:pathData="M45,49 L63,59 L45,69 Z" />
+</vector>
