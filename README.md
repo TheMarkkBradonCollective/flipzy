@@ -63,15 +63,15 @@ The layout always keeps the drawing on the top half and the controls on the bott
 
 ## What is verified, and what needs a real device
 
-### Verified on the build machine
+### Verified in this repository
 - `gradle testDebugUnitTest` and `gradle assembleRelease` pass on JDK 17 with Android SDK 35 and Gradle 8.9.
-- Unit tests (13 tests, all passing) cover:
-  - GIF encoder: generated GIFs are decoded by a GIF89a reader in the test and by ffmpeg; frame count, size, palette colours, loop extension and LZW dictionary resets on noisy frames are checked.
+- Unit tests cover:
+  - GIF encoder: generated GIFs are decoded by a GIF89a reader inside the test (and checked with ffmpeg); frame count, size, palette colours, loop extension and LZW dictionary resets on noisy frames are verified.
   - YUV converter used by the MP4 encoder: plane sizes, BT.601 luma/chroma values, alpha compositing on paper, chroma subsampling.
   - Project model: JSON save/load, sizes and aspect ratios (16:9 and 1:1), fallbacks for bad data.
   - Device mode decision: window size class plus fold posture mapping to Book and Phone modes.
-- The release APK was inspected with Android build tools: package `com.themarkkbrandoncollective.flipzy`, label `Flipzy`, version 0.1.0, min SDK 26, target SDK 35, signed, and it requests no network permission.
 - The GitHub Actions workflow runs the same tests and builds the release APK on every push to `main`.
+- A release APK is checked with Android build tools (package name, app name, min SDK, signature, permissions).
 
 ### Needs a real device check
 These parts use Android hardware or window features that the build machine cannot run:
@@ -92,7 +92,7 @@ These parts use Android hardware or window features that the build machine canno
 
 ## Install the APK
 
-1. Open the latest release on GitHub: `https://github.com/TheMarkkBradonCollective/flipzy/releases`
+1. Open the latest release on GitHub: `https://github.com/TheMarkkBradonCollective/flipzy/releases/latest`
 2. Download `FLIPZY-ANDROID-<version>.apk`.
 3. On the phone, allow "Install unknown apps" for the browser or file manager, open the downloaded APK and tap **Install**.
 4. Or install with a computer and USB debugging:
@@ -121,7 +121,7 @@ The release APK is written to `app/build/outputs/apk/release/app-release.apk`.
 
 `.github/workflows/android.yml` runs on every push to `main`, on pull requests and manually:
 
-1. Runs `testDebugUnitTest` and `assembleRelease` with Gradle 8.9 and JDK 17.
+1. Runs `testDebugUnitTest` and `assembleRelease`.
 2. On pushes to `main`, copies the APK to `FLIPZY-ANDROID-<version>.apk` and publishes it as a **GitHub Release asset** on tag `v<version>`.
    The workflow does not use Actions artifacts.
 3. Version comes from `versionName` in `app/build.gradle.kts`. Bump `versionCode` and `versionName` to publish a new release.
