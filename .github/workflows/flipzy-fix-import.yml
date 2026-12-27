@@ -1,0 +1,47 @@
+name: Flipzy one-off import fix
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    name: Add missing coroutine import and push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Insert missing import, remove this workflow, push
+        run: |
+          set -euo pipefail
+          F=app/src/main/java/com/themarkkbrandoncollective/flipzy/ui/editor/EditorViewModel.kt
+          python3 - "$F" <<'PY'
+          import sys
+          path = sys.argv[1]
+          text = open(path, encoding="utf-8").read()
+          line = "import kotlinx.coroutines.asCoroutineDispatcher\n"
+          anchor = "import kotlinx.coroutines.SupervisorJob\n"
+          if line not in text:
+              if anchor not in text:
+                  raise SystemExit("anchor import not found")
+              text = text.replace(anchor, anchor + line, 1)
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(text)
+              print("import inserted")
+          else:
+              print("import already present")
+          PY
+          grep -n "asCoroutineDispatcher" "$F"
+          git rm -q .github/workflows/flipzy-fix-import.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "Fix missing asCoroutineDispatcher import in EditorViewModel"
+            git push origin HEAD:main
+          fi
