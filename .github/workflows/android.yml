@@ -1,0 +1,102 @@
+name: Android CI & Release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Test, build and publish APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Decode optional release keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.FLIPZY_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/flipzy-release.jks"
+            echo "FLIPZY_KEYSTORE_FILE=$RUNNER_TEMP/flipzy-release.jks" >> "$GITHUB_ENV"
+            echo "Using the TMBC release keystore from repository secrets."
+          else
+            echo "No FLIPZY_KEYSTORE_BASE64 secret found. The APK will be signed with the Android debug key for sideloading."
+          fi
+
+      - name: Unit tests and release APK
+        env:
+          FLIPZY_KEYSTORE_PASSWORD: ${{ secrets.FLIPZY_KEYSTORE_PASSWORD }}
+          FLIPZY_KEY_ALIAS: ${{ secrets.FLIPZY_KEY_ALIAS }}
+          FLIPZY_KEY_PASSWORD: ${{ secrets.FLIPZY_KEY_PASSWORD }}
+        run: gradle --no-daemon testDebugUnitTest assembleRelease
+
+      - name: Publish APK as a GitHub Release asset
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)
+          if [ -z "$VERSION" ]; then
+            echo "versionName not found in app/build.gradle.kts"
+            exit 1
+          fi
+          TAG="v$VERSION"
+          ASSET="FLIPZY-ANDROID-$VERSION.apk"
+          SOURCE="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$SOURCE" ]; then
+            echo "Release APK not found at $SOURCE"
+            find app/build/outputs -maxdepth 5 -type f 2>/dev/null || true
+            exit 1
+          fi
+          cp "$SOURCE" "$ASSET"
+          cat > release-notes.md <<EOF
+          Flipzy $VERSION for Android, by The Markk Brandon Collective.
+
+          - Draw frame by frame with pen, eraser, pen sizes, colours, onion skin, undo and redo.
+          - Frame list: add, duplicate, reorder, delete. Adjustable frame rate and loop playback.
+          - Book fold layout: top half stage, bottom half controls, wide 16:9 flipbooks by default.
+          - Phone and flip phone layout: top half stage, bottom half controls, square 1:1 flipbooks by default.
+          - On-device MP4 and GIF export with the Android share sheet. No watermarks.
+          - Local projects with autosave and a gallery to open, rename and delete flipbooks.
+          - No accounts, no network, no ads, no data collection.
+
+          Install: enable "Install unknown apps" for your browser or file manager, open $ASSET, then tap Install.
+          Or with a computer: adb install -r $ASSET
+
+          Minimum Android version: 8.0 (API 26).
+          EOF
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "$ASSET" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Flipzy $VERSION" --notes-file release-notes.md
+          fi
+          echo "Release asset: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$ASSET"
